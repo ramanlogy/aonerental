@@ -445,3 +445,205 @@ document.querySelectorAll('.rk-form').forEach(function (f) {
   if (!bar || !card || !('IntersectionObserver' in window)) return;
   new IntersectionObserver(function (en) { bar.classList.toggle('hide', en[0].isIntersecting); }).observe(card);
 })();
+
+/* Custom tour planner: five short steps (route, dates, group, extras, review)
+   that become a ready WhatsApp message. Every tour starts and ends in Pokhara,
+   and bikes are always rented from Aone. */
+(function () {
+  var cards = document.querySelectorAll('[data-ct]');
+  if (!cards.length || typeof HTMLDialogElement !== 'function') return;
+  var NUM = '9779815139239', HOME = 'Pokhara';
+  var PLACES = [
+    ['Ghandruk', 'Gurung village, Annapurna views'],
+    ['Lower Mustang', 'Jomsom, Kagbeni, Marpha'],
+    ['Muktinath', 'Temple at 3,710 m'],
+    ['Upper Mustang', 'Lo Manthang, the walled city'],
+    ['Manang', 'High valley under Annapurna'],
+    ['Bandipur', 'Old Newar hill town'],
+    ['Chitwan', 'Jungle and national park'],
+    ['Lumbini', 'Birthplace of the Buddha'],
+    ['Kathmandu', 'The capital and its old squares']
+  ];
+  var EXTRAS = ['Licensed guide', 'Backup vehicle', 'Expert mechanic', 'Permits', 'Hotels', 'Meals', 'Riding gear', 'Kathmandu pick-up'];
+  var BIKES = ['Help me choose', 'Royal Enfield Himalayan 450', 'KTM 250 Adventure', 'Hero XPulse 210', 'Triumph Scrambler 400 XC', 'Royal Enfield Classic 350', 'Royal Enfield Scram 411', 'Hero XPulse 200 4V', 'TVS Ntorq 125'];
+  var STEPS = ['Route', 'Dates', 'Group', 'Extras', 'Review'];
+  var S = { stops: [], other: '', date: '', days: 5, flex: false, riders: 2, pillion: 0, bike: 'Help me choose', vibe: 'Adventure', extras: ['Licensed guide', 'Permits', 'Hotels'], stay: 'Comfort', notes: '', name: '' };
+  var step = 0, dlg, edited = false;
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(v) { var p = v.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function nice(v) { return v ? parse(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+  function endDate() { if (!S.date) return ''; var d = parse(S.date); d.setDate(d.getDate() + S.days - 1); return iso(d); }
+  function route() { var r = [HOME].concat(S.stops); if (S.other.trim()) r.push(S.other.trim()); r.push(HOME); return r; }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  function seg(k, opts, label) {
+    return '<div class="ct-seg" role="radiogroup" aria-label="' + label + '" data-k="' + k + '">' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (o === S[k]) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>';
+    }).join('') + '</div>';
+  }
+  function count(k, label, min, max, unit) {
+    return '<div class="ct-count"><span>' + label + '</span><div class="ct-count-c">' +
+      '<button type="button" data-step="' + k + '" data-d="-1" data-min="' + min + '" data-max="' + max + '" aria-label="Less">&minus;</button>' +
+      '<output data-out="' + k + '" aria-live="polite">' + S[k] + (unit ? ' <small>' + unit + '</small>' : '') + '</output>' +
+      '<button type="button" data-step="' + k + '" data-d="1" data-min="' + min + '" data-max="' + max + '" aria-label="More">+</button></div></div>';
+  }
+  function field(label, html) { return '<label class="ct-field"><span>' + label + '</span>' + html + '</label>'; }
+
+  function message() {
+    var L = ['Hi Aone, I want to plan a custom motorbike tour.', ''];
+    L.push('Route: ' + route().join(' > '));
+    L.push('Dates: ' + (S.date ? nice(S.date) + ' to ' + nice(endDate()) : 'not fixed yet') + ', ' + plural(S.days, 'day') + (S.flex ? ' (flexible)' : ''));
+    L.push('Riders: ' + S.riders + (S.pillion ? ', plus ' + S.pillion + ' pillion or in the jeep' : ''));
+    L.push('Bike: ' + S.bike);
+    L.push('Riding style: ' + S.vibe);
+    L.push('Please arrange: ' + (S.extras.length ? S.extras.join(', ') : 'only the bikes'));
+    if (S.extras.indexOf('Hotels') > -1) L.push('Hotels: ' + S.stay);
+    if (S.notes.trim()) L.push('', S.notes.trim());
+    L.push('', 'Please send me a plan and price. Thank you.' + (S.name.trim() ? '\n' + S.name.trim() : ''));
+    return L.join('\n');
+  }
+
+  function body() {
+    if (step === 0) return '<h3>Where do you want to ride?</h3><p class="ct-note">Every tour starts and ends in Pokhara. Tap places in the order you want to ride them.</p>' +
+      '<div class="ct-list">' + PLACES.map(function (p) {
+        var i = S.stops.indexOf(p[0]);
+        return '<button type="button" class="ct-row" data-place="' + esc(p[0]) + '" aria-pressed="' + (i > -1) + '"><span class="ct-row-t">' + esc(p[0]) + '<small>' + esc(p[1]) + '</small></span><span class="ct-mark">' + (i > -1 ? i + 1 : '') + '</span></button>';
+      }).join('') + '</div>' +
+      field('Somewhere else', '<input type="text" data-in="other" maxlength="80" value="' + esc(S.other) + '">');
+    if (step === 1) return '<h3>When do you want to go?</h3>' +
+      field('Start date', '<input type="date" data-in="date" min="' + iso(new Date()) + '" value="' + S.date + '">') +
+      count('days', 'Trip length', 1, 30, 'days') +
+      '<p class="ct-out" data-end>' + (S.date ? 'Back in Pokhara on ' + nice(endDate()) : '') + '</p>' +
+      '<label class="ct-check"><input type="checkbox" data-in="flex"' + (S.flex ? ' checked' : '') + '><span>My dates are flexible</span></label>';
+    if (step === 2) return '<h3>Who is coming?</h3>' +
+      count('riders', 'Riders', 1, 30) + count('pillion', 'Pillion or in the jeep', 0, 30) +
+      field('Bike', '<select data-in="bike">' + BIKES.map(function (b) { return '<option' + (b === S.bike ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>') +
+      '<div class="ct-field"><span>Riding style</span>' + seg('vibe', ['Easy and scenic', 'Adventure', 'Hard off-road'], 'Riding style') + '</div>';
+    if (step === 3) return '<h3>What should we arrange?</h3><p class="ct-note">Groups ride with a backup vehicle and an expert mechanic.</p>' +
+      '<div class="ct-list ct-checks">' + EXTRAS.map(function (x) {
+        return '<label class="ct-check ct-row"><input type="checkbox" data-extra="' + esc(x) + '"' + (S.extras.indexOf(x) > -1 ? ' checked' : '') + '><span>' + esc(x) + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="ct-field" data-staybox' + (S.extras.indexOf('Hotels') > -1 ? '' : ' hidden') + '><span>Hotels</span>' + seg('stay', ['Simple', 'Comfort', 'Best available'], 'Hotel style') + '</div>' +
+      field('Anything else', '<textarea data-in="notes" rows="3" maxlength="600">' + esc(S.notes) + '</textarea>');
+    var rows = [
+      ['Route', route().join(' > '), 0],
+      ['Dates', (S.date ? nice(S.date) + ' to ' + nice(endDate()) : 'Not fixed yet') + (S.flex ? ', flexible' : ''), 1],
+      ['Length', plural(S.days, 'day'), 1],
+      ['Group', plural(S.riders, 'rider') + (S.pillion ? ' + ' + S.pillion + ' pillion' : ''), 2],
+      ['Bike', S.bike, 2],
+      ['Style', S.vibe, 2],
+      ['Arrange', S.extras.length ? S.extras.join(', ') + (S.extras.indexOf('Hotels') > -1 ? ' (' + S.stay.toLowerCase() + ')' : '') : 'Only the bikes', 3]
+    ];
+    return '<h3>Check and send</h3>' +
+      '<dl class="ct-sum-list">' + rows.map(function (r) {
+        return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd><button type="button" class="ct-edit" data-go="' + r[2] + '" aria-label="Edit ' + r[0] + '">Edit</button></div>';
+      }).join('') + '</dl>' +
+      field('Your name', '<input type="text" data-in="name" maxlength="60" autocomplete="name" value="' + esc(S.name) + '">') +
+      '<details class="ct-more"><summary>See the WhatsApp message</summary><textarea rows="10" data-msg aria-label="WhatsApp message">' + esc(message()) + '</textarea></details>';
+  }
+
+  function summary() {
+    var el = dlg.querySelector('.ct-sum');
+    el.innerHTML = '<b>' + route().map(esc).join(' &gt; ') + '</b><span>' + plural(S.days, 'day') + ', ' + plural(S.riders, 'rider') + (S.date ? ', from ' + esc(nice(S.date)) : '') + '</span>';
+  }
+  function syncWa() {
+    var ta = dlg.querySelector('[data-msg]');
+    if (ta && !edited) ta.value = message();
+    dlg.querySelector('[data-send]').href = 'https://wa.me/' + NUM + '?text=' + encodeURIComponent(ta ? ta.value : message());
+  }
+  function render() {
+    dlg.querySelector('.ct-body').innerHTML = body();
+    dlg.querySelectorAll('.ct-tabs button').forEach(function (b, i) {
+      if (i === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    var last = step === STEPS.length - 1;
+    dlg.querySelector('[data-back]').hidden = step === 0;
+    dlg.querySelector('[data-next]').hidden = last;
+    dlg.querySelector('[data-next]').textContent = 'Next: ' + (STEPS[step + 1] || '');
+    dlg.querySelector('[data-send]').hidden = !last;
+    edited = false; summary(); syncWa();
+  }
+  function go(n) {
+    step = Math.max(0, Math.min(STEPS.length - 1, n)); render();
+    dlg.querySelector('.ct-scroll').scrollTop = 0;
+    var h = dlg.querySelector('.ct-body h3'); h.tabIndex = -1; h.focus({ preventScroll: true });
+  }
+
+  function build() {
+    dlg = document.createElement('dialog');
+    dlg.className = 'enq-dlg ct-dlg';
+    dlg.setAttribute('aria-labelledby', 'ct-t');
+    dlg.innerHTML = '<div class="ct-head"><h2 id="ct-t">Plan your tour</h2><form method="dialog"><button class="enq-x" aria-label="Close">&times;</button></form></div>' +
+      '<nav class="ct-tabs" aria-label="Steps">' + STEPS.map(function (s, i) { return '<button type="button" data-go="' + i + '">' + s + '</button>'; }).join('') + '</nav>' +
+      '<div class="ct-scroll"><div class="ct-body"></div></div>' +
+      '<div class="ct-foot"><p class="ct-sum" aria-live="polite"></p><div class="ct-btns">' +
+      '<button type="button" class="btn btn-ghost" data-back>Back</button><button type="button" class="btn" data-next></button>' +
+      '<a class="btn enq-wa" data-send rel="noopener" target="_blank">Send on WhatsApp</a></div></div>';
+    document.body.appendChild(dlg);
+
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg) {
+        var r = dlg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+        return;
+      }
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.go) return go(+t.dataset.go);
+      if (t.hasAttribute('data-next')) return go(step + 1);
+      if (t.hasAttribute('data-back')) return go(step - 1);
+      if (t.dataset.place) {
+        var p = t.dataset.place, i = S.stops.indexOf(p);
+        if (i > -1) S.stops.splice(i, 1); else S.stops.push(p);
+        dlg.querySelectorAll('[data-place]').forEach(function (b) {
+          var k = S.stops.indexOf(b.dataset.place);
+          b.setAttribute('aria-pressed', k > -1);
+          b.querySelector('.ct-mark').textContent = k > -1 ? k + 1 : '';
+        });
+        return summary();
+      }
+      var sg = t.closest('.ct-seg');
+      if (sg) {
+        S[sg.dataset.k] = t.dataset.v;
+        sg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-checked', b === t); });
+        return;
+      }
+      if (t.dataset.step) {
+        var k = t.dataset.step;
+        S[k] = Math.max(+t.dataset.min, Math.min(+t.dataset.max, S[k] + (+t.dataset.d)));
+        var out = dlg.querySelector('[data-out="' + k + '"]');
+        out.firstChild.textContent = S[k] + ' ';
+        if (k === 'days') { var en = dlg.querySelector('[data-end]'); en.textContent = S.date ? 'Back in Pokhara on ' + nice(endDate()) : ''; }
+        summary();
+      }
+    });
+    dlg.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.dataset.extra) {
+        var x = t.dataset.extra, j = S.extras.indexOf(x);
+        if (t.checked && j < 0) S.extras.push(x); else if (!t.checked && j > -1) S.extras.splice(j, 1);
+        var sb = dlg.querySelector('[data-staybox]'); if (sb) sb.hidden = S.extras.indexOf('Hotels') < 0;
+      }
+    });
+    dlg.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t.hasAttribute('data-msg')) { edited = true; return syncWa(); }
+      var k = t.dataset.in; if (!k) return;
+      S[k] = t.type === 'checkbox' ? t.checked : t.value;
+      if (k === 'date') { var en = dlg.querySelector('[data-end]'); en.textContent = S.date ? 'Back in Pokhara on ' + nice(endDate()) : ''; }
+      if (k === 'name') syncWa();
+      summary();
+    });
+  }
+
+  cards.forEach(function (c) {
+    c.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!dlg) build();
+      step = 0; render();
+      dlg.showModal();
+    });
+  });
+})();
