@@ -455,8 +455,7 @@ document.querySelectorAll('.rk-form').forEach(function (f) {
   var NUM = '9779815139239', HOME = 'Pokhara';
   var PLACES = [
     ['Ghandruk', 'Gurung village, Annapurna views'],
-    ['Lower Mustang', 'Jomsom, Kagbeni, Marpha'],
-    ['Muktinath', 'Temple at 3,710 m'],
+    ['Lower Mustang and Muktinath', 'Jomsom, Kagbeni, Marpha, Muktinath temple'],
     ['Upper Mustang', 'Lo Manthang, the walled city'],
     ['Manang', 'High valley under Annapurna'],
     ['Bandipur', 'Old Newar hill town'],

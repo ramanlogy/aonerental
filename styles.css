@@ -1509,3 +1509,9 @@ h3{font-size:1.6rem}
   .ct-btns .btn{flex:1;padding:0 12px}
   .ct-sum-list>div{grid-template-columns:70px 1fr auto}
 }
+
+/* ===== Hero: three selling points (2026-12-01) ===== */
+.hero-points{list-style:none;padding:0;max-width:none;display:flex;flex-wrap:wrap;gap:10px 28px;font-weight:600;font-size:clamp(1.05rem,1.7vw,1.3rem);line-height:1.2;color:#fff}
+.hero-points li{display:flex;align-items:center;gap:10px}
+.hero-points li::before{content:"";flex:none;width:4px;height:1.1em;border-radius:2px;background:var(--hot)}
+@media (max-width:560px){.hero-points{flex-direction:column;gap:8px;font-size:1.05rem}}
